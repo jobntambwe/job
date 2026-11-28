@@ -1,0 +1,1200 @@
+<title>Python Quest TD</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: TouchDesigner-style workspace. Left = mission + script DAT, right = viewer, network, textport. Single dark "network editor" look, by choice. */
+:root {
+  --bg: #14161b;
+  --panel: #1c1f26;
+  --panel2: #232731;
+  --line: #313744;
+  --fg: #dde1ea;
+  --muted: #8c94a5;
+  --top: #a274e0;      /* TOP family */
+  --chop: #62c26f;     /* CHOP family */
+  --dat: #e06fa5;      /* DAT family */
+  --comp: #8f98a8;
+  --expr: #4f95ea;     /* expression mode */
+  --accent: #f0b44c;   /* run */
+  --ok: #62c26f;
+  --bad: #ef6b5e;
+  --f-display: "Sora", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { background: var(--bg); color: var(--fg); }
+body {
+  font-family: var(--f-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 32px;
+  background-image:
+    linear-gradient(var(--bg) 0 0),
+    radial-gradient(circle at 1px 1px, #ffffff10 1px, transparent 0);
+  background-size: 100% 0, 22px 22px;
+}
+button, textarea, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header.top {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px 24px; padding-block: 18px 14px; border-bottom: 1px solid var(--line);
+  max-width: 1400px; margin: 0 auto;
+}
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand h1 { font-family: var(--f-display); font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+.brand h1 b { color: var(--accent); font-weight: 700; }
+.brand span { color: var(--muted); font-size: 13px; }
+
+/* level chain = operators wired together */
+.chain { display: flex; align-items: center; flex-wrap: wrap; gap: 0; row-gap: 8px; }
+.chain .wire { width: 14px; height: 2px; background: var(--line); }
+.chain .wire.lit { background: var(--accent); }
+.lv {
+  width: 34px; height: 26px; border-radius: 4px; border: 1px solid var(--line);
+  background: var(--panel); cursor: pointer; font-family: var(--f-mono); font-size: 12px;
+  display: grid; place-items: center; color: var(--muted); padding: 0;
+}
+.lv.done { background: #2b2a22; border-color: var(--accent); color: var(--accent); }
+.lv.cur { outline: 2px solid var(--fg); outline-offset: 1px; color: var(--fg); }
+
+main {
+  max-width: 1400px; margin: 0 auto; padding-top: 18px;
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px;
+}
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+.col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+.panel > .ph {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 12px; border-bottom: 1px solid var(--line);
+  font-family: var(--f-mono); font-size: 12px; color: var(--muted);
+}
+.ph .tag { display: inline-flex; align-items: center; gap: 6px; }
+.ph .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--dat); }
+
+/* mission */
+.mission { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 12px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; color: var(--accent); letter-spacing: 0.04em; text-transform: uppercase; }
+.mission h2 { font-family: var(--f-display); font-size: 26px; line-height: 1.2; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+.mission p { margin: 0; max-width: 68ch; }
+.mission code, .tip code, .task code, .cheat code {
+  font-family: var(--f-mono); font-size: 0.88em; background: var(--panel2);
+  border: 1px solid var(--line); border-radius: 3px; padding: 0 4px;
+}
+figure.diagram { margin: 4px 0; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 10px; overflow-x: auto; }
+figure.diagram svg { display: block; width: 100%; min-width: 460px; height: auto; }
+figure.diagram figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.tip { border-left: 3px solid var(--expr); background: #1b2433; padding: 10px 12px; border-radius: 0 4px 4px 0; font-size: 14px; }
+.tip strong { color: var(--expr); font-weight: 600; }
+.task { background: #2a2618; border: 1px solid #5a4a24; border-radius: 5px; padding: 12px 14px; }
+.task .lbl { font-family: var(--f-mono); font-size: 11.5px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
+.task ul { margin: 6px 0 0; padding-left: 20px; }
+
+/* svg diagram tokens */
+.d-box { fill: var(--panel2); stroke: var(--line); }
+.d-t { fill: var(--fg); font-family: var(--f-mono); font-size: 14px; }
+.d-s { fill: var(--muted); font-family: var(--f-body); font-size: 12px; }
+.d-top { stroke: var(--top); } .d-chop { stroke: var(--chop); } .d-dat { stroke: var(--dat); }
+.d-ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+.d-acc { fill: var(--accent); } .d-exp { fill: var(--expr); }
+
+/* editor */
+.editor-wrap { display: grid; grid-template-columns: auto minmax(0, 1fr); background: #111318; }
+.gutter {
+  font-family: var(--f-mono); font-size: 13.5px; line-height: 1.6; color: #565e6e; text-align: right;
+  padding: 12px 8px 12px 12px; user-select: none; white-space: pre; border-right: 1px solid var(--line);
+}
+.gutter .err { color: var(--bad); font-weight: 600; }
+textarea#code {
+  width: 100%; min-height: 250px; resize: vertical; border: 0; background: transparent; outline: none;
+  font-family: var(--f-mono); font-size: 13.5px; line-height: 1.6; padding: 12px; white-space: pre; overflow-x: auto;
+  tab-size: 4; color: #e8ebf2;
+}
+textarea#code:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); outline: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--panel2); border-radius: 4px; padding: 7px 12px; cursor: pointer; font-size: 14px; }
+.btn:hover { border-color: var(--muted); }
+.btn.run { background: var(--accent); border-color: var(--accent); color: #1a1408; font-weight: 600; }
+.btn.run:disabled { opacity: 0.55; cursor: wait; }
+.kbd { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); margin-left: auto; }
+
+.feedback { padding: 12px 14px; border-radius: 5px; border: 1px solid var(--line); font-size: 14.5px; }
+.feedback .h { font-weight: 600; margin-bottom: 2px; }
+.feedback.ok { border-color: #2f6b38; background: #18281b; }
+.feedback.ok .h { color: var(--ok); }
+.feedback.bad { border-color: #7a3a33; background: #2b1a18; }
+.feedback.bad .h { color: var(--bad); }
+.feedback.info { background: var(--panel2); }
+.feedback pre { font-family: var(--f-mono); font-size: 12.5px; margin: 6px 0 0; white-space: pre-wrap; color: var(--muted); }
+.feedback .next { margin-top: 8px; }
+
+/* viewer */
+.viewer { position: relative; background: #000; aspect-ratio: 16 / 9; max-width: 100%; }
+.viewer canvas { width: 100%; height: 100%; display: block; }
+.viewer .empty { position: absolute; inset: 0; display: grid; place-items: center; color: #555c69; font-size: 13px; text-align: center; padding: 16px; }
+.slider-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); font-family: var(--f-mono); font-size: 12.5px; }
+.slider-row input { flex: 1; accent-color: var(--chop); min-width: 0; }
+
+/* network */
+.net { padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.node { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; min-width: 0; }
+.node .nh { display: flex; justify-content: space-between; gap: 6px; padding: 5px 8px; font-family: var(--f-mono); font-size: 12px; border-top: 3px solid var(--fam); }
+.node .nh b { font-weight: 600; }
+.node .nh span { color: var(--muted); }
+.node .nb { padding: 4px 8px 7px; font-family: var(--f-mono); font-size: 11.5px; display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; }
+.node .nb .k { color: var(--muted); }
+.node .nb .v { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.node .nb .v.fx { color: var(--expr); }
+.node .nb .v.chg { color: var(--accent); }
+.node table { border-collapse: collapse; width: 100%; font-family: var(--f-mono); font-size: 11px; }
+.node td { border: 1px solid var(--line); padding: 2px 5px; }
+.node tr:first-child td { color: var(--muted); }
+.net .none { color: var(--muted); font-size: 13px; padding: 6px 2px; }
+
+/* textport */
+.textport { font-family: var(--f-mono); font-size: 12.5px; padding: 10px 12px; min-height: 90px; max-height: 220px; overflow: auto; white-space: pre-wrap; color: #c7cdd8; }
+.textport .err { color: var(--bad); }
+.textport .sys { color: #5d6575; }
+
+details.cheat { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+details.cheat summary { cursor: pointer; padding: 10px 14px; font-family: var(--f-display); font-weight: 500; }
+.cheat .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 18px; padding: 0 14px 14px; font-size: 13.5px; }
+.cheat .grid div { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-top: 1px solid var(--line); }
+.cheat .grid span { color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<header class="top">
+  <div class="brand"><h1>Python Quest <b>TD</b></h1><span>8 missions pour scripter TouchDesigner</span></div>
+  <nav class="chain" id="chain" aria-label="Missions"></nav>
+</header>
+
+<main>
+  <section class="col">
+    <article class="panel mission" id="mission"></article>
+
+    <div class="panel">
+      <div class="ph"><span class="tag"><span class="dot"></span>text_script · DAT</span><span id="pyState">chargement de Python…</span></div>
+      <div class="editor-wrap">
+        <div class="gutter" id="gutter">1</div>
+        <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code Python"></textarea>
+      </div>
+      <div class="actions">
+        <button class="btn run" id="run" disabled>Exécuter ▸</button>
+        <button class="btn" id="hint">Indice</button>
+        <button class="btn" id="sol">Voir la solution</button>
+        <button class="btn" id="reset">Réinitialiser</button>
+        <span class="kbd">Ctrl/⌘ + Entrée</span>
+      </div>
+    </div>
+    <div class="feedback info" id="feedback"><div class="h">Prêt</div>Lis la mission, modifie le code, puis clique sur Exécuter.</div>
+  </section>
+
+  <section class="col">
+    <div class="panel">
+      <div class="ph"><span class="tag"><span class="dot" style="background:var(--top)"></span>out1 · TOP viewer</span><span id="clock">frame 0</span></div>
+      <div class="viewer"><canvas id="view"></canvas><div class="empty" id="viewEmpty" hidden>Aucun TOP dans ce réseau.<br>Regarde le Textport plus bas.</div></div>
+      <div class="slider-row" id="sliderRow" hidden>
+        <span style="color:var(--chop)">slider1</span>
+        <input type="range" id="slider" min="0" max="1" step="0.01" value="0.4" aria-label="slider1">
+        <span id="sliderVal">0.40</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="tag"><span class="dot" style="background:var(--comp)"></span>/project1 · réseau</span><span id="netCount"></span></div>
+      <div class="net" id="net"></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="tag"><span class="dot" style="background:var(--muted)"></span>Textport</span><button class="btn" id="clear" style="padding:2px 8px;font-size:12px">Vider</button></div>
+      <div class="textport" id="textport"><span class="sys">python &gt;&gt;&gt; les print() s'affichent ici</span></div>
+    </div>
+    <details class="cheat" id="cheat">
+      <summary>Aide-mémoire Python × TouchDesigner</summary>
+      <div class="grid">
+        <div><code>op('circle1')</code><span>Trouver un opérateur par son nom</span></div>
+        <div><code>op('circle1').par.radiusx = 0.3</code><span>Changer un paramètre (valeur fixe)</span></div>
+        <div><code>op('circle1').par.radiusx.eval()</code><span>Lire la valeur actuelle</span></div>
+        <div><code>par.radiusx.expr = "absTime.seconds"</code><span>Mettre une expression (recalculée chaque frame)</span></div>
+        <div><code>me</code> · <code>parent()</code><span>L'opérateur courant · son COMP parent</span></div>
+        <div><code>absTime.frame</code> · <code>absTime.seconds</code><span>Le temps qui avance</span></div>
+        <div><code>op('noise1')['chan1'].eval()</code><span>Lire un canal CHOP</span></div>
+        <div><code>op('table1')[1, 'prix'].val</code><span>Lire une cellule DAT (toujours du texte)</span></div>
+        <div><code>for i in range(5):</code><span>Répéter, souvent avec <code>f"circle{i+1}"</code></span></div>
+        <div><code>def onValueChange(channel, sampleIndex, val, prev):</code><span>Callback d'un CHOP Execute DAT</span></div>
+        <div><code>debug(x)</code> · <code>print(x)</code><span>Afficher dans le Textport (Alt+T dans TD)</span></div>
+        <div><code>tdu.clamp(x, 0, 1)</code> · <code>math.sin()</code><span>Outils utiles dans les expressions</span></div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/brython@3.12.4/brython.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/brython@3.12.4/brython_stdlib.js"></script>
+
+<script type="text/python" id="tdcore">
+from browser import window
+import sys, math, random, json
+
+class _Out:
+    def __init__(self):
+        self.buf = []
+    def write(self, s):
+        self.buf.append(str(s))
+    def flush(self):
+        pass
+
+OUT = _Out()
+OPS = {}
+STATE = {"ns": {}, "code": "", "lvl": 1}
+
+class _AbsTime:
+    def __init__(self):
+        self.frame = 0
+        self.seconds = 0.0
+absTime = _AbsTime()
+
+def _num(v, where):
+    if isinstance(v, bool):
+        return float(v)
+    if isinstance(v, (int, float)):
+        return float(v)
+    if hasattr(v, "__float__") and not isinstance(v, str):
+        return float(v)
+    try:
+        return float(v)
+    except Exception:
+        raise TypeError(f"{where} attend un nombre, tu as donné {v!r} ({type(v).__name__}).")
+
+class Par:
+    def __init__(self, o, name):
+        object.__setattr__(self, "_op", o)
+        object.__setattr__(self, "name", name)
+    def __getattr__(self, k):
+        o = object.__getattribute__(self, "_op")
+        n = object.__getattribute__(self, "name")
+        if k == "val":
+            return o._v[n]
+        if k == "expr":
+            return o._e.get(n, "")
+        if k == "mode":
+            return "ParMode.EXPRESSION" if n in o._e else "ParMode.CONSTANT"
+        if k == "owner":
+            return o
+        raise AttributeError(f"Un paramètre n'a pas d'attribut '{k}'. Essaie .val, .eval() ou .expr")
+    def __setattr__(self, k, v):
+        o = object.__getattribute__(self, "_op")
+        n = object.__getattribute__(self, "name")
+        if k == "val":
+            o._e.pop(n, None)
+            o._set(n, v)
+        elif k == "expr":
+            o._e[n] = str(v)
+            o._eval_expr(n)
+        else:
+            raise AttributeError(f"Impossible de régler '{k}' sur un paramètre. Utilise .val ou .expr")
+    def eval(self):
+        o = object.__getattribute__(self, "_op")
+        return o._v[object.__getattribute__(self, "name")]
+    def __float__(self): return float(self.eval())
+    def __int__(self): return int(self.eval())
+    def __str__(self): return str(self.eval())
+    def __repr__(self):
+        o = object.__getattribute__(self, "_op")
+        return f"{o.name}.par.{object.__getattribute__(self, 'name')} = {self.eval()!r}"
+    def __add__(self, x): return self.eval() + (x.eval() if isinstance(x, Par) else x)
+    def __radd__(self, x): return x + self.eval()
+    def __sub__(self, x): return self.eval() - (x.eval() if isinstance(x, Par) else x)
+    def __rsub__(self, x): return x - self.eval()
+    def __mul__(self, x): return self.eval() * (x.eval() if isinstance(x, Par) else x)
+    def __rmul__(self, x): return x * self.eval()
+    def __truediv__(self, x): return self.eval() / (x.eval() if isinstance(x, Par) else x)
+    def __rtruediv__(self, x): return x / self.eval()
+    def __neg__(self): return -self.eval()
+    def __lt__(self, x): return self.eval() < float(x)
+    def __gt__(self, x): return self.eval() > float(x)
+    def __le__(self, x): return self.eval() <= float(x)
+    def __ge__(self, x): return self.eval() >= float(x)
+    def __eq__(self, x):
+        try:
+            return self.eval() == (x.eval() if isinstance(x, Par) else x)
+        except Exception:
+            return False
+    __hash__ = None
+
+def _suggest(name, options):
+    best = [o for o in options if o.startswith(name[:4])] or [o for o in options if name[:3] in o]
+    return f" Tu voulais dire « {best[0]} » ?" if best else ""
+
+class ParColl:
+    def __init__(self, o):
+        object.__setattr__(self, "_op", o)
+    def __getattr__(self, k):
+        o = object.__getattribute__(self, "_op")
+        if k in o._v:
+            return Par(o, k)
+        raise AttributeError(f"{o.name} n'a pas de paramètre '{k}'.{_suggest(k, list(o._v))} Paramètres : {', '.join(o._v)}")
+    def __setattr__(self, k, v):
+        o = object.__getattribute__(self, "_op")
+        if k not in o._v:
+            raise AttributeError(f"{o.name} n'a pas de paramètre '{k}'.{_suggest(k, list(o._v))} Paramètres : {', '.join(o._v)}")
+        o._e.pop(k, None)
+        o._set(k, v)
+    def __repr__(self):
+        return f"<par de {object.__getattribute__(self, '_op').name}>"
+
+class Cell:
+    def __init__(self, t, r, c):
+        self.row, self.col = r, c
+        self.val = t._rows[r][c]
+    def __str__(self): return self.val
+    def __repr__(self): return repr(self.val)
+    def __float__(self): return float(self.val)
+    def __int__(self): return int(float(self.val))
+    def _no(self, *a):
+        raise TypeError(f"Une cellule DAT contient du TEXTE ('{self.val}'). Pour calculer, convertis-la : float(cellule) ou float(cellule.val).")
+    __add__ = __radd__ = __sub__ = __rsub__ = __mul__ = __rmul__ = __truediv__ = _no
+    def __eq__(self, x): return self.val == str(x)
+    __hash__ = None
+
+class Chan:
+    def __init__(self, o, name):
+        self.owner, self.name = o, name
+        self.index = list(o._chans).index(name)
+    def eval(self): return self.owner._chans[self.name]
+    def __float__(self): return float(self.eval())
+    def __repr__(self): return f"{self.owner.name}['{self.name}'] = {self.eval():.3f}"
+    def __add__(self, x): return self.eval() + float(x)
+    def __radd__(self, x): return float(x) + self.eval()
+    def __mul__(self, x): return self.eval() * float(x)
+    def __rmul__(self, x): return float(x) * self.eval()
+    def __sub__(self, x): return self.eval() - float(x)
+    def __rsub__(self, x): return float(x) - self.eval()
+    def __lt__(self, x): return self.eval() < float(x)
+    def __gt__(self, x): return self.eval() > float(x)
+    def __le__(self, x): return self.eval() <= float(x)
+    def __ge__(self, x): return self.eval() >= float(x)
+
+class OP:
+    def __init__(self, name, family, optype, pars=None, chans=None, rows=None):
+        self.name = name
+        self.family = family
+        self.type = optype
+        self.path = "/project1/" + name
+        self.digits = int("".join(ch for ch in name if ch.isdigit()) or 0)
+        self._v = dict(pars or {})
+        self._d = dict(pars or {})
+        self._e = {}
+        self._chans = dict(chans or {})
+        self._rows = [list(map(str, r)) for r in rows] if rows is not None else None
+        self.par = ParColl(self)
+        OPS[name] = self
+    def _set(self, k, v):
+        if isinstance(self._d[k], str):
+            self._v[k] = str(v)
+        else:
+            self._v[k] = _num(v, f"{self.name}.par.{k}")
+    def _eval_expr(self, k):
+        env = {"me": self, "absTime": absTime, "math": math, "op": op, "parent": parent, "tdu": tdu}
+        try:
+            self._v[k] = eval(self._e[k], env) if isinstance(self._d[k], str) else _num(eval(self._e[k], env), f"{self.name}.par.{k}")
+            if isinstance(self._d[k], str):
+                self._v[k] = str(self._v[k])
+        except Exception as e:
+            raise type(e)(f"Expression de {self.name}.par.{k} : {e}")
+    def __getitem__(self, key):
+        if self._rows is not None:
+            if not isinstance(key, tuple):
+                raise TypeError("Une table se lit avec [ligne, colonne], par exemple t[1, 'prix'].")
+            r, c = key
+            if isinstance(c, str):
+                if c not in self._rows[0]:
+                    raise KeyError(f"Pas de colonne '{c}'. Colonnes : {self._rows[0]}")
+                c = self._rows[0].index(c)
+            if isinstance(r, str):
+                labels = [row[0] for row in self._rows]
+                if r not in labels:
+                    return None
+                r = labels.index(r)
+            if r >= len(self._rows) or r < -len(self._rows):
+                return None
+            return Cell(self, r, c)
+        if self._chans:
+            if isinstance(key, int):
+                key = list(self._chans)[key]
+            if key not in self._chans:
+                return None
+            return Chan(self, key)
+        raise TypeError(f"{self.name} n'est ni un CHOP ni un DAT : on ne peut pas utiliser [ ] dessus.")
+    @property
+    def numRows(self): return len(self._rows) if self._rows is not None else 0
+    @property
+    def numCols(self): return len(self._rows[0]) if self._rows else 0
+    @property
+    def numChans(self): return len(self._chans)
+    def rows(self): return [[Cell(self, r, c) for c in range(len(self._rows[r]))] for r in range(len(self._rows))]
+    def row(self, r): return self.rows()[r]
+    def col(self, c):
+        if isinstance(c, str): c = self._rows[0].index(c)
+        return [Cell(self, r, c) for r in range(len(self._rows))]
+    def chans(self): return [Chan(self, n) for n in self._chans]
+    def appendRow(self, vals): self._rows.append([str(v) for v in vals])
+    def __repr__(self): return f"{self.type}:{self.path}"
+
+class _Parent:
+    name = "project1"
+    path = "/project1"
+    def __repr__(self): return "containerCOMP:/project1"
+def parent(n=1): return _Parent()
+
+def op(name):
+    name = str(name)
+    if name.startswith("/project1/"):
+        name = name[len("/project1/"):]
+    return OPS.get(name)
+
+class _Tdu:
+    def clamp(self, x, lo, hi): return max(lo, min(hi, x))
+    def remap(self, x, a, b, c, d): return c + (x - a) * (d - c) / (b - a)
+tdu = _Tdu()
+
+def debug(*a):
+    print(*a)
+
+def circle(name, **kw):
+    p = {"radiusx": 0.2, "radiusy": 0.2, "centerx": 0.0, "centery": 0.0,
+         "fillcolorr": 1.0, "fillcolorg": 1.0, "fillcolorb": 1.0, "fillalpha": 1.0}
+    p.update(kw)
+    return OP(name, "TOP", "circleTOP", p)
+
+def setup(lvl, opts=None):
+    opts = opts or {}
+    OPS.clear()
+    absTime.frame, absTime.seconds = 0, 0.0
+    if lvl in (2, 3, 4):
+        circle("circle1")
+    if lvl == 5:
+        cols = [(1, .35, .3), (1, .7, .2), (.4, .85, .4), (.3, .6, 1), (.7, .45, 1)]
+        for i in range(5):
+            r, g, b = cols[i]
+            circle(f"circle{i+1}", radiusx=0.07, radiusy=0.07, fillcolorr=r, fillcolorg=g, fillcolorb=b, fillalpha=0.85)
+    if lvl == 6:
+        OP("audio_level", "CHOP", "analyzeCHOP", chans={"volume": opts.get("vol", round(random.random(), 2))})
+        circle("circle1", fillcolorr=0.6, fillcolorg=0.6, fillcolorb=0.6)
+    if lvl == 7:
+        rows = opts.get("rows", [["nom", "prix"], ["câble HDMI", 25], ["projecteur", 450], ["capteur Kinect", 180]])
+        OP("table1", "DAT", "tableDAT", rows=rows)
+        OP("text1", "TOP", "textTOP", {"text": "Total : ?"})
+    if lvl == 8:
+        OP("slider1", "CHOP", "sliderCOMP", chans={"v1": opts.get("v", 0.4)})
+        circle("circle1", fillcolorr=0.38, fillcolorg=0.76, fillcolorb=0.44)
+        OP("chopexec1", "DAT", "chopexecuteDAT", {"chops": "slider1", "valuechange": "On"})
+
+def export():
+    out = []
+    for o in OPS.values():
+        out.append({"name": o.name, "family": o.family, "type": o.type,
+                    "pars": o._v, "defaults": o._d, "exprs": o._e,
+                    "chans": o._chans, "rows": o._rows})
+    return out
+
+HINTS = {
+    "NameError": "Ce nom n'existe pas. Faute de frappe ? Variable pas encore créée ? En Python, les majuscules comptent (op ≠ Op) et le texte va entre guillemets.",
+    "IndentationError": "Python lit les espaces en début de ligne. Sous un for, un if ou un def, décale de 4 espaces, toujours pareil.",
+    "SyntaxError": "Python ne comprend pas la phrase. Vérifie : parenthèses fermées, guillemets fermés, deux-points (:) au bout des lignes for / if / def, = pour donner une valeur et == pour comparer.",
+    "TypeError": "Tu mélanges des types (texte et nombre, par exemple). Convertis avec float(x), int(x) ou str(x).",
+    "ZeroDivisionError": "Division par zéro : vérifie le nombre sous la barre /.",
+    "KeyError": "Cette clé ou colonne n'existe pas. Vérifie l'orthographe exacte.",
+    "IndexError": "Tu demandes une position qui n'existe pas. Rappel : on compte à partir de 0.",
+}
+
+def _hint(e):
+    name = type(e).__name__
+    msg = str(e)
+    if name == "AttributeError" and "NoneType" in msg:
+        return "op('...') a renvoyé None : aucun opérateur ne porte ce nom. Compare avec les noms dans le panneau Réseau (circle1, pas cercle1)."
+    if name == "AttributeError":
+        return "Ce paramètre ou attribut n'existe pas sur cet objet. Dans TD, survole un paramètre pour voir son vrai nom Python."
+    return HINTS.get(name, "Relis la ligne indiquée, puis la ligne juste au-dessus.")
+
+def _line_of(e):
+    ln = getattr(e, "lineno", None)
+    if isinstance(e, SyntaxError) and ln:
+        return ln
+    tb = sys.exc_info()[2]
+    line = None
+    while tb is not None:
+        try:
+            if tb.tb_frame.f_code.co_filename == "<mission>":
+                line = tb.tb_lineno
+        except Exception:
+            pass
+        tb = tb.tb_next
+    return line
+
+def execute(code, lvl, opts=None):
+    setup(lvl, opts)
+    ns = {"op": op, "me": None, "parent": parent, "absTime": absTime, "math": math,
+          "tdu": tdu, "debug": debug, "random": random, "__name__": "__main__"}
+    err = None
+    old = sys.stdout
+    sys.stdout = OUT
+    try:
+        exec(compile(code, "<mission>", "exec"), ns)
+    except BaseException as e:
+        err = {"type": type(e).__name__, "msg": str(e), "line": _line_of(e), "hint": _hint(e)}
+    finally:
+        sys.stdout = old
+    return ns, err
+
+def close(a, b, tol=0.011):
+    try:
+        return abs(float(a) - float(b)) <= tol
+    except Exception:
+        return False
+
+# ---------- checks: return (ok, message) ----------
+def check1(ns, code):
+    out = "".join(OUT.buf)
+    if "rayon" not in ns: return False, "La variable rayon n'existe pas."
+    if not close(ns["rayon"], 0.35): return False, f"rayon vaut {ns['rayon']!r}. Il doit valoir 0.35 (un point, pas une virgule)."
+    if ns.get("couleur") != "rouge": return False, f"couleur vaut {ns.get('couleur')!r}. Il faut le texte \"rouge\", entre guillemets."
+    if "rouge" not in out or "0.35" not in out: return False, "Les variables sont bonnes, mais affiche-les avec print() pour les voir dans le Textport."
+    return True, "Tu viens de créer un float et une str, les deux types que tu croiseras partout dans les paramètres TD."
+
+def check2(ns, code):
+    c = OPS["circle1"]
+    if not close(c._v["radiusx"], .35) or not close(c._v["radiusy"], .35):
+        return False, f"radiusx = {c._v['radiusx']:.3f}, radiusy = {c._v['radiusy']:.3f}. Les deux doivent valoir 0.35."
+    return True, "op() + .par : c'est la phrase que tu écriras le plus souvent dans TouchDesigner."
+
+def check3(ns, code):
+    v = OPS["circle1"]._v
+    r, g, b = v["fillcolorr"], v["fillcolorg"], v["fillcolorb"]
+    if r < .95: return False, f"Rouge = {r:.2f}. Pour de l'orange, pousse le rouge à 1."
+    if not (.35 <= g <= .65): return False, f"Vert = {g:.2f}. Autour de 0.5 pour de l'orange (0 = rouge pur, 1 = jaune)."
+    if b > .1: return False, f"Bleu = {b:.2f}. Mets le bleu à 0."
+    return True, "Dans TD, les couleurs vont de 0 à 1, pas de 0 à 255. Divise par 255 quand tu copies une couleur d'ailleurs."
+
+def check4(ns, code):
+    c = OPS["circle1"]
+    for p in ("radiusx", "radiusy"):
+        if p not in c._e: return False, f"{p} n'a pas d'expression. Utilise c.par.{p}.expr = \"...\""
+    vals = []
+    for t in (0, .3, .6, .9, 1.2, 1.5):
+        absTime.seconds = t
+        absTime.frame = int(t * 60)
+        c._eval_expr("radiusx")
+        vals.append(c._v["radiusx"])
+    absTime.seconds, absTime.frame = 0, 0
+    c._eval_expr("radiusx"); c._eval_expr("radiusy")
+    if max(vals) - min(vals) < .04: return False, "Le rayon ne bouge pas assez. L'expression doit utiliser absTime.seconds (ou absTime.frame)."
+    if min(vals) < 0 or max(vals) > .6: return False, f"Le rayon sort des limites ({min(vals):.2f} à {max(vals):.2f}). Reste entre 0 et 0.6."
+    return True, "Ton cercle respire. Dans TD, une expression se tape directement dans le champ du paramètre (il devient bleu)."
+
+def check5(ns, code):
+    xs = [OPS[f"circle{i}"]._v["centerx"] for i in range(1, 6)]
+    if len(set(round(x, 3) for x in xs)) < 5: return False, "Certains cercles sont encore superposés. Chaque cercle doit avoir son propre centerx."
+    if xs != sorted(xs): return False, "circle1 doit être à gauche, circle5 à droite (centerx croissant)."
+    if not close(xs[0], -.4, .051) or not close(xs[-1], .4, .051): return False, f"De {xs[0]:.2f} à {xs[-1]:.2f}. Vise -0.4 → 0.4 (pas de 0.2)."
+    if code.count("op(") > 3: return True, "Ça marche. Défi : n'écris op( qu'une seule fois, dans la boucle."
+    return True, "Une boucle, cinq opérateurs. Avec 100 cercles, le code serait exactement le même."
+
+def check6(ns, code):
+    for vol, want in ((0.2, (0, 0, 1)), (0.85, (1, 0, 0)), (0.51, (1, 0, 0))):
+        _, err = execute(code, 6, {"vol": vol})
+        if err: return False, f"Erreur quand volume = {vol} : {err['msg']}"
+        v = OPS["circle1"]._v
+        got = (v["fillcolorr"], v["fillcolorg"], v["fillcolorb"])
+        if not all(close(a, b, .05) for a, b in zip(got, want)):
+            name = "bleu" if want[2] else "rouge"
+            return False, f"Testé avec volume = {vol} : le cercle devrait être {name}, il est ({got[0]:.1f}, {got[1]:.1f}, {got[2]:.1f})."
+    return True, "J'ai relancé ton code avec 3 volumes différents : il décide seul. C'est la base d'un visuel audio-réactif."
+
+def check7(ns, code):
+    txt = OPS["text1"]._v["text"]
+    if "655" not in txt: return False, f"text1 affiche « {txt} ». Le total attendu est 655."
+    _, err = execute(code, 7, {"rows": [["nom", "prix"], ["LED", 30], ["Arduino", 120], ["micro", 75], ["trépied", 40]]})
+    if err: return False, f"Avec une autre table, ton code plante : {err['msg']}"
+    txt2 = OPS["text1"]._v["text"]
+    if "265" not in txt2: return False, f"Avec une autre table (total 265), text1 affiche « {txt2} ». Calcule le total avec une boucle, pas à la main."
+    return True, "Testé sur une deuxième table : ta boucle s'adapte au nombre de lignes. Les DAT servent aussi de playlists, de cues, de données OSC."
+
+def check8(ns, code):
+    f = ns.get("onValueChange")
+    if not callable(f): return False, "La fonction onValueChange a disparu. Garde la ligne def onValueChange(channel, sampleIndex, val, prev):"
+    ch = Chan(OPS["slider1"], "v1")
+    old = sys.stdout; sys.stdout = OUT
+    try:
+        for v in (0.2, 0.9):
+            OPS["slider1"]._chans["v1"] = v
+            f(ch, 0, v, 0.4)
+            c = OPS["circle1"]._v
+            if not close(c["radiusx"], v * .5) or not close(c["radiusy"], v * .5):
+                return False, f"Slider à {v} : rayon attendu {v*.5:.2f}, obtenu {c['radiusx']:.2f} / {c['radiusy']:.2f}."
+    finally:
+        sys.stdout = old
+    OPS["slider1"]._chans["v1"] = 0.4
+    f(ch, 0, 0.4, 0.9)
+    return True, "Ta fonction réagit à l'événement. Bouge le slider sous le viewer pour la voir vivre."
+
+CHECKS = {1: check1, 2: check2, 3: check3, 4: check4, 5: check5, 6: check6, 7: check7, 8: check8}
+
+def run_user(code, lvl):
+    lvl = int(lvl)
+    OUT.buf = []
+    ns, err = execute(code, lvl)
+    result = None
+    if err is None:
+        snap_out = list(OUT.buf)
+        try:
+            ok, msg = CHECKS[lvl](ns, code)
+        except Exception as e:
+            ok, msg = False, f"Vérification impossible : {type(e).__name__} : {e}"
+        if lvl in (6, 7):
+            ns, err2 = execute(code, lvl)
+        OUT.buf = snap_out
+        result = {"ok": ok, "msg": msg}
+    STATE["ns"], STATE["code"], STATE["lvl"] = ns, code, lvl
+    return json.dumps({"output": "".join(OUT.buf), "error": err, "check": result, "ops": export()})
+
+def preview(lvl):
+    setup(int(lvl))
+    return json.dumps({"ops": export()})
+
+def frame(sec, fr):
+    absTime.seconds = float(sec)
+    absTime.frame = int(fr)
+    changed = {}
+    for o in OPS.values():
+        for k in list(o._e):
+            try:
+                o._eval_expr(k)
+                changed.setdefault(o.name, {})[k] = o._v[k]
+            except Exception as e:
+                o._e.pop(k, None)
+                changed.setdefault("__err", []).append(str(e))
+    return json.dumps(changed)
+
+def slider(val, prev):
+    f = STATE["ns"].get("onValueChange")
+    if STATE["lvl"] != 8 or not callable(f) or "slider1" not in OPS:
+        return json.dumps({"output": "", "error": None, "ops": export()})
+    OPS["slider1"]._chans["v1"] = float(val)
+    OUT.buf = []
+    err = None
+    old = sys.stdout; sys.stdout = OUT
+    try:
+        f(Chan(OPS["slider1"], "v1"), 0, float(val), float(prev))
+    except Exception as e:
+        err = {"type": type(e).__name__, "msg": str(e), "line": _line_of(e), "hint": _hint(e)}
+    finally:
+        sys.stdout = old
+    return json.dumps({"output": "".join(OUT.buf), "error": err, "ops": export()})
+
+window.pyRun = run_user
+window.pyPreview = preview
+window.pyFrame = frame
+window.pySlider = slider
+window.pyReady()
+</script>
+
+<script>
+const LEVELS = [
+{
+  id: 1, tag: "Variables & print", title: "Donner un nom à une valeur",
+  body: `<p>Dans TouchDesigner, chaque paramètre contient une valeur : un nombre pour un rayon, du texte pour un nom de fichier. En Python, une <strong>variable</strong> est une étiquette posée sur une valeur. Le signe <code>=</code> veut dire « range cette valeur sous ce nom ».</p>`,
+  svg: `<svg viewBox="0 0 560 150" role="img" aria-label="Variables comme étiquettes sur des boîtes">
+    <g transform="translate(10,20)">
+      <text class="d-s" x="0" y="0">nom</text><text class="d-s" x="140" y="0">valeur</text><text class="d-s" x="270" y="0">type</text>
+      <g transform="translate(0,14)"><rect class="d-box" x="0" y="0" width="110" height="30" rx="3"/><text class="d-t" x="12" y="20">rayon</text>
+        <path class="d-ln" d="M112 15 h22"/><rect class="d-box d-top" x="138" y="0" width="110" height="30" rx="3"/><text class="d-t" x="152" y="20">0.35</text>
+        <text class="d-s" x="270" y="20">float · nombre à virgule (rayon, opacité, vitesse)</text></g>
+      <g transform="translate(0,54)"><rect class="d-box" x="0" y="0" width="110" height="30" rx="3"/><text class="d-t" x="12" y="20">couleur</text>
+        <path class="d-ln" d="M112 15 h22"/><rect class="d-box d-dat" x="138" y="0" width="110" height="30" rx="3"/><text class="d-t" x="152" y="20">"rouge"</text>
+        <text class="d-s" x="270" y="20">str · texte, toujours entre guillemets</text></g>
+      <g transform="translate(0,94)"><rect class="d-box" x="0" y="0" width="110" height="30" rx="3"/><text class="d-t" x="12" y="20">actif</text>
+        <path class="d-ln" d="M112 15 h22"/><rect class="d-box d-chop" x="138" y="0" width="110" height="30" rx="3"/><text class="d-t" x="152" y="20">True</text>
+        <text class="d-s" x="270" y="20">bool · interrupteur On/Off d'un toggle</text></g>
+    </g></svg>`,
+  caption: "Une variable = une étiquette sur une boîte. Le type de la boîte décide de ce qu'on peut faire avec.",
+  tip: `<strong>Dans TD :</strong> le Textport (Alt+T) affiche tout ce que tu passes à <code>print()</code>. C'est ton meilleur outil pour comprendre ce qui se passe.`,
+  task: `<ul><li>Mets <code>0.35</code> dans <code>rayon</code></li><li>Mets le texte <code>"rouge"</code> dans <code>couleur</code></li><li>Affiche les deux avec <code>print()</code></li></ul>`,
+  code: `# Mission 1 : crée deux variables, puis affiche-les.
+# nom = valeur
+
+rayon = 0
+couleur = ""
+
+print(couleur, rayon)
+`,
+  hint: "Un nombre à virgule s'écrit avec un point : 0.35. Le texte va entre guillemets : \"rouge\".",
+  solution: `rayon = 0.35
+couleur = "rouge"
+
+print(f"{couleur} : {rayon}")
+`
+},
+{
+  id: 2, tag: "op() et .par", title: "Attraper un opérateur",
+  body: `<p>Tout le Python de TouchDesigner repose sur une phrase : <code>op('nom')</code> trouve un opérateur dans le réseau, puis <code>.par</code> ouvre ses paramètres. Chaque point descend d'un niveau, comme des dossiers.</p>`,
+  svg: `<svg viewBox="0 0 560 140" role="img" aria-label="Anatomie de op('circle1').par.radiusx = 0.35">
+    <g transform="translate(14,40)">
+      <rect class="d-box d-top" x="0" y="0" width="150" height="36" rx="3"/><text class="d-t" x="12" y="23">op('circle1')</text>
+      <rect class="d-box" x="160" y="0" width="60" height="36" rx="3"/><text class="d-t" x="172" y="23">.par</text>
+      <rect class="d-box" x="230" y="0" width="110" height="36" rx="3"/><text class="d-t" x="242" y="23">.radiusx</text>
+      <rect class="d-box" x="350" y="0" width="90" height="36" rx="3" style="stroke:var(--accent)"/><text class="d-t" x="362" y="23">= 0.35</text>
+      <path class="d-ln" d="M75 42 v18"/><path class="d-ln" d="M190 42 v18"/><path class="d-ln" d="M285 42 v18"/><path class="d-ln" d="M395 42 v18"/>
+      <text class="d-s" x="20" y="76">1. trouve</text><text class="d-s" x="20" y="92">l'opérateur</text>
+      <text class="d-s" x="160" y="76">2. ouvre ses</text><text class="d-s" x="160" y="92">paramètres</text>
+      <text class="d-s" x="244" y="76">3. choisit</text><text class="d-s" x="244" y="92">le paramètre</text>
+      <text class="d-s" x="352" y="76">4. lui donne</text><text class="d-s" x="352" y="92">une valeur</text>
+      <text class="d-s" x="0" y="-18">Lis de gauche à droite :</text>
+    </g></svg>`,
+  caption: "Le nom Python d'un paramètre (radiusx) n'est pas son étiquette dans l'interface (Radius). Survole le paramètre dans TD pour le lire.",
+  tip: `<strong>Dans TD :</strong> le cercle a deux rayons, <code>radiusx</code> et <code>radiusy</code>. Si tu n'en changes qu'un, tu obtiens une ellipse.`,
+  task: `<ul><li>Passe <code>radiusx</code> de <code>circle1</code> à <code>0.35</code></li><li>Fais pareil pour <code>radiusy</code></li></ul>`,
+  code: `# op('nom') attrape un opérateur du réseau.
+# .par donne accès à ses paramètres.
+
+op('circle1').par.radiusx = 0.2
+`,
+  hint: "Il te faut deux lignes presque identiques : une pour radiusx, une pour radiusy.",
+  solution: `op('circle1').par.radiusx = 0.35
+op('circle1').par.radiusy = 0.35
+`
+},
+{
+  id: 3, tag: "Variables d'opérateur & couleurs", title: "Ranger l'opérateur, peindre en orange",
+  body: `<p>Répéter <code>op('circle1')</code> à chaque ligne est lent à écrire et à lire. Range l'opérateur dans une variable une fois, puis réutilise-la. Les couleurs TD sont trois nombres de <strong>0 à 1</strong> : rouge, vert, bleu.</p>`,
+  svg: `<svg viewBox="0 0 560 150" role="img" aria-label="Mélange RGB pour obtenir de l'orange">
+    <g transform="translate(14,22)">
+      <text class="d-s" x="0" y="0">fillcolorr</text><rect class="d-box" x="90" y="-12" width="240" height="16" rx="2"/><rect x="90" y="-12" width="240" height="16" rx="2" fill="#ef5b4a"/><text class="d-t" x="342" y="1">1</text>
+      <text class="d-s" x="0" y="40">fillcolorg</text><rect class="d-box" x="90" y="28" width="240" height="16" rx="2"/><rect x="90" y="28" width="120" height="16" rx="2" fill="#62c26f"/><text class="d-t" x="342" y="41">0.5</text>
+      <text class="d-s" x="0" y="80">fillcolorb</text><rect class="d-box" x="90" y="68" width="240" height="16" rx="2"/><text class="d-t" x="342" y="81">0</text>
+      <text class="d-s" x="90" y="112">0</text><text class="d-s" x="322" y="112">1</text>
+      <path class="d-ln" d="M380 34 h40"/><circle cx="470" cy="34" r="38" fill="#ff8000"/><text class="d-s" x="446" y="100">= orange</text>
+    </g></svg>`,
+  caption: "Rouge à fond + moitié de vert + zéro bleu. Une couleur web #FF8000 donne 255/255, 128/255, 0/255.",
+  tip: `<strong>Dans TD :</strong> <code>c = op('circle1')</code> ne copie pas l'opérateur. C'est une deuxième étiquette sur le même objet : modifier <code>c</code> modifie le cercle.`,
+  task: `<ul><li>Garde la variable <code>c</code></li><li>Rends le cercle orange : rouge <code>1</code>, vert <code>0.5</code>, bleu <code>0</code></li><li>Bonus : <code>print(c.par.fillcolorg)</code></li></ul>`,
+  code: `c = op('circle1')   # on range l'opérateur dans une variable
+
+c.par.fillcolorr = 1
+c.par.fillcolorg = 1
+c.par.fillcolorb = 1
+`,
+  hint: "Change seulement les valeurs à droite du = : 1, 0.5 et 0.",
+  solution: `c = op('circle1')
+
+c.par.fillcolorr = 1
+c.par.fillcolorg = 0.5
+c.par.fillcolorb = 0
+print(c.par.fillcolorg)
+`
+},
+{
+  id: 4, tag: "Expressions & absTime", title: "Faire respirer le cercle",
+  body: `<p>Une valeur fixe ne bouge jamais. Une <strong>expression</strong> est une petite formule Python que TouchDesigner recalcule à chaque image. <code>absTime.seconds</code> grandit sans arrêt ; <code>math.sin()</code> le transforme en va-et-vient entre -1 et 1.</p>`,
+  svg: `<svg viewBox="0 0 560 160" role="img" aria-label="Sinus du temps et modes de paramètre">
+    <g transform="translate(14,16)">
+      <path class="d-ln" d="M0 60 h330" style="stroke-dasharray:3 4"/>
+      <path d="M0 60 C 20 20, 45 20, 65 60 S 110 100, 130 60 S 175 20, 195 60 S 240 100, 260 60 S 305 20, 325 60" fill="none" stroke="var(--expr)" stroke-width="2.5"/>
+      <text class="d-s" x="0" y="122">absTime.seconds →</text>
+      <text class="d-s" x="236" y="14">0.35 (max)</text><text class="d-s" x="236" y="112">0.15 (min)</text>
+      <g transform="translate(360,0)">
+        <text class="d-s" x="0" y="8">Couleur du champ dans TD</text>
+        <rect x="0" y="20" width="170" height="28" rx="3" fill="var(--panel2)" stroke="var(--comp)"/><text class="d-t" x="10" y="39">0.25</text><text class="d-s" x="100" y="39">constante</text>
+        <rect x="0" y="56" width="170" height="28" rx="3" fill="#1b2a40" stroke="var(--expr)"/><text class="d-t" x="10" y="75" style="fill:var(--expr)">ƒx expr</text><text class="d-s" x="100" y="75">expression</text>
+        <rect x="0" y="92" width="170" height="28" rx="3" fill="#1a2c1d" stroke="var(--chop)"/><text class="d-t" x="10" y="111" style="fill:var(--chop)">export</text><text class="d-s" x="100" y="111">CHOP relié</text>
+      </g>
+    </g></svg>`,
+  caption: "0.25 + 0.1 × sin(temps) oscille entre 0.15 et 0.35. Multiplier le temps accélère le rythme.",
+  tip: `<strong>Dans TD :</strong> tu n'as pas besoin de script pour ça. Clique sur le paramètre, tape l'expression directement dans le champ : il passe en bleu. En script, c'est <code>.expr = "..."</code>, avec la formule entre guillemets.`,
+  task: `<ul><li>Donne à <code>radiusx</code> l'expression <code>"0.25 + 0.1 * math.sin(absTime.seconds * 3)"</code></li><li>Donne la même à <code>radiusy</code></li><li>Regarde le viewer : le cercle doit pulser</li></ul>`,
+  code: `c = op('circle1')
+
+# .expr transforme le paramètre en expression :
+# il sera recalculé à chaque image.
+c.par.radiusx.expr = "0.2"
+`,
+  hint: "La formule est du texte : elle va entre guillemets. Copie-la pour radiusy sur une deuxième ligne.",
+  solution: `c = op('circle1')
+
+pulse = "0.25 + 0.1 * math.sin(absTime.seconds * 3)"
+c.par.radiusx.expr = pulse
+c.par.radiusy.expr = pulse
+`
+},
+{
+  id: 5, tag: "Boucles for & f-strings", title: "Cinq cercles, une boucle",
+  body: `<p>Cinq cercles sont empilés au centre. Les déplacer un par un, c'est cinq lignes ; avec cinquante cercles, ce serait cinquante. Une <strong>boucle</strong> répète un bloc. <code>range(5)</code> donne 0, 1, 2, 3, 4 et <code>f"circle{i + 1}"</code> fabrique le nom de chaque opérateur.</p>`,
+  svg: `<svg viewBox="0 0 560 150" role="img" aria-label="La boucle place circle1 à circle5 sur l'axe X">
+    <g transform="translate(14,14)">
+      <rect class="d-box" x="0" y="0" width="170" height="30" rx="3" style="stroke:var(--accent)"/><text class="d-t" x="10" y="20">for i in range(5):</text>
+      <path class="d-ln" d="M10 70 h510"/>
+      <g class="dots">
+        <circle cx="60" cy="70" r="14" fill="#ff5a4d"/><circle cx="165" cy="70" r="14" fill="#ffb333"/><circle cx="270" cy="70" r="14" fill="#66d966"/><circle cx="375" cy="70" r="14" fill="#4d99ff"/><circle cx="480" cy="70" r="14" fill="#b373ff"/>
+      </g>
+      <text class="d-s" x="44" y="104">i = 0</text><text class="d-s" x="149" y="104">i = 1</text><text class="d-s" x="254" y="104">i = 2</text><text class="d-s" x="359" y="104">i = 3</text><text class="d-s" x="464" y="104">i = 4</text>
+      <text class="d-s" x="40" y="122">x = -0.4</text><text class="d-s" x="145" y="122">-0.2</text><text class="d-s" x="262" y="122">0</text><text class="d-s" x="366" y="122">0.2</text><text class="d-s" x="470" y="122">0.4</text>
+      <path class="d-ln" d="M180 15 h40"/><text class="d-t" x="228" y="20" style="font-size:13px">centerx = -0.4 + i * 0.2</text>
+    </g></svg>`,
+  caption: "Chaque tour de boucle, i augmente de 1 : le calcul donne la position, le f-string donne le nom.",
+  tip: `<strong>Dans TD :</strong> ce motif (boucle + <code>op(f"...{i}")</code>) sert à piloter des rangées de projecteurs, des écrans LED, des clones. Pour beaucoup de copies, le Replicator COMP fait la même chose sans script.`,
+  task: `<ul><li>Dans la boucle, attrape chaque cercle avec <code>op(nom)</code></li><li>Place-les de <code>-0.4</code> (circle1) à <code>0.4</code> (circle5) avec <code>par.centerx</code></li></ul>`,
+  code: `# 5 cercles empilés au centre : circle1 ... circle5
+# range(5) donne 0, 1, 2, 3, 4
+
+for i in range(5):
+    nom = f"circle{i + 1}"
+    print(nom)
+    # à toi : déplace op(nom) avec par.centerx
+`,
+  hint: "Dans la boucle (4 espaces devant) : op(nom).par.centerx = -0.4 + i * 0.2",
+  solution: `for i in range(5):
+    nom = f"circle{i + 1}"
+    op(nom).par.centerx = -0.4 + i * 0.2
+    print(nom, "→", op(nom).par.centerx)
+`
+},
+{
+  id: 6, tag: "if / else & canaux CHOP", title: "Le cercle écoute le son",
+  body: `<p>Un CHOP transporte des nombres qui changent : volume, capteur, souris. <code>op('audio_level')['volume'].eval()</code> lit sa valeur actuelle. Avec <code>if</code>, ton code choisit : au-dessus d'un seuil, une couleur ; en dessous, une autre. Le volume change à chaque exécution.</p>`,
+  svg: `<svg viewBox="0 0 560 150" role="img" aria-label="Décision if volume > 0.5">
+    <g transform="translate(14,14)">
+      <rect class="d-box d-chop" x="0" y="44" width="130" height="36" rx="3"/><text class="d-t" x="10" y="67">audio_level</text>
+      <path class="d-ln" d="M132 62 h40"/>
+      <path d="M250 20 L330 62 L250 104 L170 62 Z" fill="var(--panel2)" stroke="var(--accent)"/><text class="d-t" x="196" y="67" style="font-size:12.5px">volume &gt; 0.5 ?</text>
+      <path class="d-ln" d="M330 62 L380 28"/><text class="d-s" x="344" y="30">oui</text>
+      <path class="d-ln" d="M330 62 L380 98"/><text class="d-s" x="344" y="104">non</text>
+      <circle cx="410" cy="26" r="18" fill="#ff3a2a"/><text class="d-s" x="438" y="30">(1, 0, 0) rouge</text>
+      <circle cx="410" cy="100" r="18" fill="#2a5cff"/><text class="d-s" x="438" y="104">(0, 0, 1) bleu</text>
+    </g></svg>`,
+  caption: "if teste une condition. Le bloc décalé sous if s'exécute si elle est vraie, celui sous else sinon.",
+  tip: `<strong>Dans TD :</strong> <code>=</code> donne une valeur, <code>==</code> compare. Les deux-points <code>:</code> à la fin de <code>if</code> et <code>else</code> sont obligatoires. Je relancerai ton code avec plusieurs volumes pour vérifier.`,
+  task: `<ul><li>Si <code>volume &gt; 0.5</code> : cercle rouge <code>(1, 0, 0)</code></li><li>Sinon : cercle bleu <code>(0, 0, 1)</code></li></ul>`,
+  code: `volume = op('audio_level')['volume'].eval()
+print("volume =", volume)
+
+c = op('circle1')
+# si volume > 0.5 : cercle rouge (1, 0, 0)
+# sinon         : cercle bleu  (0, 0, 1)
+`,
+  hint: "if volume > 0.5:  puis 3 lignes décalées pour r, g, b.  Ensuite else:  et 3 autres lignes décalées.",
+  solution: `volume = op('audio_level')['volume'].eval()
+print("volume =", volume)
+
+c = op('circle1')
+if volume > 0.5:
+    c.par.fillcolorr = 1
+    c.par.fillcolorg = 0
+    c.par.fillcolorb = 0
+else:
+    c.par.fillcolorr = 0
+    c.par.fillcolorg = 0
+    c.par.fillcolorb = 1
+`
+},
+{
+  id: 7, tag: "Tables DAT", title: "Additionner une table",
+  body: `<p>Un Table DAT est une grille de texte, comme un tableur. On lit une cellule avec <code>t[ligne, colonne]</code> ; la colonne peut être son numéro ou son nom d'en-tête. La ligne 0 est l'en-tête. Piège classique : une cellule contient du <strong>texte</strong>, donc <code>float()</code> avant de calculer.</p>`,
+  svg: `<svg viewBox="0 0 560 160" role="img" aria-label="Indices de ligne et de colonne d'un Table DAT">
+    <g transform="translate(60,22)">
+      <text class="d-s" x="40" y="-6">col 0 · 'nom'</text><text class="d-s" x="200" y="-6">col 1 · 'prix'</text>
+      <g>
+        <rect class="d-box d-dat" x="0" y="0" width="170" height="26"/><text class="d-t" x="10" y="18" style="fill:var(--muted)">nom</text>
+        <rect class="d-box d-dat" x="170" y="0" width="110" height="26"/><text class="d-t" x="180" y="18" style="fill:var(--muted)">prix</text>
+        <rect class="d-box" x="0" y="26" width="170" height="26"/><text class="d-t" x="10" y="44">câble HDMI</text>
+        <rect class="d-box" x="170" y="26" width="110" height="26"/><text class="d-t" x="180" y="44">25</text>
+        <rect class="d-box" x="0" y="52" width="170" height="26"/><text class="d-t" x="10" y="70">projecteur</text>
+        <rect x="170" y="52" width="110" height="26" fill="#3a2a16" stroke="var(--accent)" stroke-width="2"/><text class="d-t" x="180" y="70">450</text>
+        <rect class="d-box" x="0" y="78" width="170" height="26"/><text class="d-t" x="10" y="96">capteur Kinect</text>
+        <rect class="d-box" x="170" y="78" width="110" height="26"/><text class="d-t" x="180" y="96">180</text>
+      </g>
+      <text class="d-s" x="-50" y="18">ligne 0</text><text class="d-s" x="-50" y="44">ligne 1</text><text class="d-s" x="-50" y="70">ligne 2</text><text class="d-s" x="-50" y="96">ligne 3</text>
+      <text class="d-t" x="300" y="70" style="font-size:13px;fill:var(--accent)">← t[2, 'prix'] → "450"</text>
+      <text class="d-s" x="300" y="96">numRows = 4</text>
+    </g></svg>`,
+  caption: "range(1, t.numRows) saute l'en-tête et s'arrête toute seule à la dernière ligne.",
+  tip: `<strong>Dans TD :</strong> les DAT servent de listes de cues, de playlists de vidéos, de données reçues en OSC ou en web. Le même code de boucle les lit toutes.`,
+  task: `<ul><li>Additionne la colonne <code>'prix'</code> (lignes 1 à la fin)</li><li>Affiche le résultat dans <code>text1</code> : <code>"Total : 655"</code></li><li>Ton code doit marcher même si la table change</li></ul>`,
+  code: `t = op('table1')
+print(t.numRows, "lignes")
+print(t[0, 0], "|", t[0, 1])   # l'en-tête
+
+total = 0
+# boucle sur les lignes 1 à numRows-1 et additionne la colonne 'prix'
+
+op('text1').par.text = "Total : ?"
+`,
+  hint: "for r in range(1, t.numRows):  puis  total = total + float(t[r, 'prix'])  et enfin un f-string pour le texte.",
+  solution: `t = op('table1')
+
+total = 0
+for r in range(1, t.numRows):
+    total = total + float(t[r, 'prix'])
+
+op('text1').par.text = f"Total : {total:g}"
+`
+},
+{
+  id: 8, tag: "Fonctions & callbacks", title: "Réagir quand le slider bouge",
+  body: `<p>Jusqu'ici ton code s'exécutait une fois. Dans un vrai projet, TouchDesigner <strong>appelle tes fonctions</strong> quand un événement arrive : un slider bouge, une touche est pressée, un message OSC arrive. Un CHOP Execute DAT contient des fonctions déjà nommées, comme <code>onValueChange</code>. Tu remplis seulement l'intérieur.</p>`,
+  svg: `<svg viewBox="0 0 560 140" role="img" aria-label="Flux d'événement slider vers CHOP Execute vers cercle">
+    <g transform="translate(14,30)">
+      <rect class="d-box d-chop" x="0" y="10" width="120" height="44" rx="3"/><text class="d-t" x="12" y="30">slider1</text><text class="d-s" x="12" y="46">la valeur bouge</text>
+      <path class="d-ln" d="M122 32 h44"/><path d="M160 26 l8 6 l-8 6 z" class="d-acc"/>
+      <rect class="d-box d-dat" x="172" y="0" width="190" height="64" rx="3"/><text class="d-t" x="184" y="22">chopexec1</text><text class="d-t" x="184" y="42" style="font-size:12px;fill:var(--dat)">onValueChange(…, val, …)</text><text class="d-s" x="184" y="58">TD appelle ta fonction</text>
+      <path class="d-ln" d="M364 32 h44"/><path d="M402 26 l8 6 l-8 6 z" class="d-acc"/>
+      <rect class="d-box d-top" x="414" y="10" width="120" height="44" rx="3"/><text class="d-t" x="426" y="30">circle1</text><text class="d-s" x="426" y="46">radius = val × 0.5</text>
+      <text class="d-s" x="172" y="92">val = la nouvelle valeur · prev = l'ancienne</text>
+    </g></svg>`,
+  caption: "Tu ne lances pas la fonction toi-même : tu la définis avec def, TouchDesigner l'appelle au bon moment.",
+  tip: `<strong>Dans TD :</strong> pose un CHOP Execute DAT, mets ton CHOP dans son paramètre <em>CHOPs</em>, active <em>Value Change</em>. Le DAT contient déjà <code>onValueChange</code> : écris dedans, sous le <code>def</code>, avec 4 espaces.`,
+  task: `<ul><li>Dans <code>onValueChange</code>, mets <code>radiusx</code> et <code>radiusy</code> de <code>circle1</code> à <code>val * 0.5</code></li><li>Puis bouge le slider sous le viewer</li></ul>`,
+  code: `# Ce code vit dans un CHOP Execute DAT relié à slider1.
+# TouchDesigner appelle onValueChange à chaque mouvement.
+
+def onValueChange(channel, sampleIndex, val, prev):
+    print(channel.name, "=", val)
+    # à toi : op('circle1').par.radiusx = ...
+    return
+`,
+  hint: "Deux lignes à l'intérieur de la fonction, avant return, décalées de 4 espaces : op('circle1').par.radiusx = val * 0.5",
+  solution: `def onValueChange(channel, sampleIndex, val, prev):
+    c = op('circle1')
+    c.par.radiusx = val * 0.5
+    c.par.radiusy = val * 0.5
+    return
+`
+}];
+
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("pqtd:" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("pqtd:" + k, JSON.stringify(v)); } catch (e) {} }
+};
+let cur = store.get("cur", 1);
+let done = new Set(store.get("done", []));
+let ops = [];
+let defaults = {};
+let pyOK = false;
+let hasExpr = false;
+let errLine = null;
+const t0 = performance.now();
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function renderChain() {
+  const el = $("#chain"); el.innerHTML = "";
+  LEVELS.forEach((L, i) => {
+    if (i) { const w = document.createElement("span"); w.className = "wire" + (done.has(L.id - 1) ? " lit" : ""); el.appendChild(w); }
+    const b = document.createElement("button");
+    b.className = "lv" + (done.has(L.id) ? " done" : "") + (L.id === cur ? " cur" : "");
+    b.textContent = L.id; b.title = `Mission ${L.id} · ${L.tag}`;
+    b.setAttribute("aria-label", `Mission ${L.id} : ${L.tag}${done.has(L.id) ? " (réussie)" : ""}`);
+    b.onclick = () => go(L.id);
+    el.appendChild(b);
+  });
+}
+
+function renderMission() {
+  const L = LEVELS[cur - 1];
+  $("#mission").innerHTML = `
+    <div class="eyebrow">Mission ${L.id} / ${LEVELS.length} · ${esc(L.tag)}</div>
+    <h2>${esc(L.title)}</h2>
+    ${L.body}
+    <figure class="diagram">${L.svg}<figcaption>${L.caption}</figcaption></figure>
+    <div class="tip">${L.tip}</div>
+    <div class="task"><div class="lbl">Ta mission</div>${L.task}</div>`;
+  $("#code").value = store.get("code" + L.id, L.code);
+  errLine = null; updateGutter();
+  $("#sliderRow").hidden = L.id !== 8;
+  setFeedback("info", "Prêt", "Modifie le code puis clique sur Exécuter.");
+}
+
+function go(id) {
+  cur = id; store.set("cur", cur);
+  renderChain(); renderMission(); clearPort();
+  if (pyOK) { const r = JSON.parse(window.pyPreview(cur)); setOps(r.ops); }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function updateGutter() {
+  const n = $("#code").value.split("\n").length;
+  let s = "";
+  for (let i = 1; i <= n; i++) s += (i === errLine ? `<span class="err">${i}</span>` : i) + "\n";
+  $("#gutter").innerHTML = s;
+}
+
+function setFeedback(kind, head, body, extra = "") {
+  const f = $("#feedback");
+  f.className = "feedback " + kind;
+  f.innerHTML = `<div class="h">${esc(head)}</div>${body}${extra}`;
+}
+
+function clearPort() { $("#textport").innerHTML = `<span class="sys">python &gt;&gt;&gt; les print() s'affichent ici</span>`; }
+function port(text, cls = "") {
+  const tp = $("#textport");
+  if (tp.querySelector(".sys") && tp.children.length === 1 && tp.textContent.startsWith("python >>>")) tp.innerHTML = "";
+  const s = document.createElement("span"); if (cls) s.className = cls; s.textContent = text; tp.appendChild(s);
+  tp.scrollTop = tp.scrollHeight;
+}
+
+function setOps(list) {
+  ops = list;
+  hasExpr = ops.some(o => Object.keys(o.exprs).length);
+  renderNet(); draw();
+}
+
+function fmt(v) { return typeof v === "number" ? (Math.round(v * 1000) / 1000).toString() : `"${v}"`; }
+const FAM = { TOP: "var(--top)", CHOP: "var(--chop)", DAT: "var(--dat)", COMP: "var(--comp)" };
+
+function renderNet() {
+  const el = $("#net");
+  $("#netCount").textContent = ops.length + " opérateur" + (ops.length > 1 ? "s" : "");
+  if (!ops.length) { el.innerHTML = `<div class="none">Réseau vide pour cette mission : on travaille dans le Textport.</div>`; return; }
+  el.innerHTML = ops.map(o => {
+    let body = "";
+    if (o.rows) {
+      body = `<div style="padding:6px 8px 8px"><table>${o.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+    } else {
+      const rowsP = Object.entries(o.pars).map(([k, v]) => {
+        const fx = k in o.exprs, chg = !fx && v !== o.defaults[k];
+        return `<span class="k">${k}</span><span class="v${fx ? " fx" : chg ? " chg" : ""}" data-op="${o.name}" data-k="${k}">${fx ? "ƒx " : ""}${esc(fmt(v))}</span>`;
+      }).join("");
+      const rowsC = Object.entries(o.chans).map(([k, v]) => `<span class="k" style="color:var(--chop)">${k}</span><span class="v" data-chan="${o.name}.${k}">${fmt(v)}</span>`).join("");
+      body = `<div class="nb">${rowsC}${rowsP}</div>`;
+    }
+    return `<div class="node" style="--fam:${FAM[o.family]}"><div class="nh"><b>${o.name}</b><span>${o.type}</span></div>${body}</div>`;
+  }).join("");
+}
+
+const cv = $("#view"), ctx = cv.getContext("2d");
+function draw() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const W = cv.width, H = cv.height;
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#ffffff0d"; ctx.lineWidth = 1;
+  for (let i = 1; i < 8; i++) { ctx.beginPath(); ctx.moveTo(i * W / 8, 0); ctx.lineTo(i * W / 8, H); ctx.stroke(); }
+  for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, i * H / 4); ctx.lineTo(W, i * H / 4); ctx.stroke(); }
+  const tops = ops.filter(o => o.family === "TOP");
+  $("#viewEmpty").hidden = tops.length > 0;
+  for (const o of tops) {
+    const p = o.pars;
+    if (o.type === "circleTOP") {
+      const c = x => Math.round(Math.max(0, Math.min(1, x)) * 255);
+      ctx.fillStyle = `rgba(${c(p.fillcolorr)},${c(p.fillcolorg)},${c(p.fillcolorb)},${Math.max(0, Math.min(1, p.fillalpha))})`;
+      ctx.beginPath();
+      ctx.ellipse(W / 2 + p.centerx * W, H / 2 - p.centery * H, Math.abs(p.radiusx) * H, Math.abs(p.radiusy) * H, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (o.type === "textTOP") {
+      ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = `600 ${Math.round(H * 0.12)}px Sora, system-ui, sans-serif`;
+      ctx.fillText(p.text, W / 2, H / 2, W * 0.9);
+    }
+  }
+}
+
+function loop(now) {
+  const sec = (now - t0) / 1000, fr = Math.floor(sec * 60);
+  $("#clock").textContent = `frame ${fr}`;
+  if (pyOK && hasExpr) {
+    const ch = JSON.parse(window.pyFrame(sec, fr));
+    if (ch.__err) { port("Expression désactivée : " + ch.__err.join(" / "), "err"); delete ch.__err; }
+    for (const o of ops) if (ch[o.name]) Object.assign(o.pars, ch[o.name]);
+    hasExpr = ops.some(o => Object.keys(o.exprs).length) && Object.keys(ch).length > 0;
+    document.querySelectorAll(".v.fx").forEach(s => { const o = ops.find(x => x.name === s.dataset.op); if (o) s.textContent = "ƒx " + fmt(o.pars[s.dataset.k]); });
+    draw();
+  }
+  requestAnimationFrame(loop);
+}
+
+function showError(err) {
+  errLine = err.line || null; updateGutter();
+  port(`Traceback · ligne ${err.line ?? "?"}\n${err.type}: ${err.msg}`, "err");
+  setFeedback("bad", `${err.type}${err.line ? " · ligne " + err.line : ""}`, esc(err.hint), `<pre>${esc(err.msg)}</pre>`);
+}
+
+function run() {
+  if (!pyOK) return;
+  const code = $("#code").value;
+  store.set("code" + cur, code);
+  errLine = null; updateGutter();
+  let r;
+  try { r = JSON.parse(window.pyRun(code, cur)); }
+  catch (e) { setFeedback("bad", "Erreur interne", esc(String(e))); return; }
+  clearPort();
+  if (r.output) port(r.output.replace(/\n$/, ""));
+  setOps(r.ops);
+  if (r.error) { showError(r.error); return; }
+  if (r.check.ok) {
+    const first = !done.has(cur);
+    done.add(cur); store.set("done", [...done]); renderChain();
+    const last = cur === LEVELS.length;
+    const allDone = done.size === LEVELS.length;
+    const next = last ? (allDone
+        ? `<div class="next">Les 8 missions sont réussies. Prochaine étape : ouvre TouchDesigner, crée un Circle TOP et un Text DAT, et retape les missions 2, 4 et 8 en vrai. Ouvre l'aide-mémoire plus bas.</div>`
+        : `<div class="next">Il te reste des missions non réussies dans la chaîne en haut.</div>`)
+      : `<div class="next"><button class="btn run" id="nextBtn">Mission ${cur + 1} ▸</button></div>`;
+    setFeedback("ok", first ? `Mission ${cur} réussie` : "Toujours juste", esc(r.check.msg), next);
+    const nb = $("#nextBtn"); if (nb) nb.onclick = () => go(cur + 1);
+    if (last && allDone) $("#cheat").open = true;
+  } else {
+    setFeedback("bad", "Presque", esc(r.check.msg), `<div class="next" style="color:var(--muted);font-size:13px">Le code tourne sans erreur : il faut juste ajuster le résultat.</div>`);
+  }
+}
+
+window.pyReady = () => {
+  pyOK = true;
+  $("#run").disabled = false;
+  $("#pyState").textContent = "Python prêt";
+  const r = JSON.parse(window.pyPreview(cur)); setOps(r.ops);
+};
+
+$("#run").onclick = run;
+$("#hint").onclick = () => setFeedback("info", "Indice", esc(LEVELS[cur - 1].hint));
+$("#sol").onclick = () => {
+  setFeedback("info", "Solution", "Lis-la ligne par ligne avant de l'exécuter. Elle remplace ton code ; « Réinitialiser » remet le code de départ.");
+  $("#code").value = LEVELS[cur - 1].solution; store.set("code" + cur, $("#code").value); updateGutter();
+};
+$("#reset").onclick = () => { $("#code").value = LEVELS[cur - 1].code; store.set("code" + cur, $("#code").value); errLine = null; updateGutter(); };
+$("#clear").onclick = clearPort;
+const ta = $("#code");
+ta.addEventListener("input", () => { updateGutter(); store.set("code" + cur, ta.value); });
+ta.addEventListener("scroll", () => { $("#gutter").scrollTop = ta.scrollTop; });
+ta.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); return; }
+  if (e.key === "Tab" && !e.shiftKey) {
+    e.preventDefault();
+    const s = ta.selectionStart, en = ta.selectionEnd;
+    ta.value = ta.value.slice(0, s) + "    " + ta.value.slice(en);
+    ta.selectionStart = ta.selectionEnd = s + 4; updateGutter();
+  }
+});
+let prevSlider = 0.4;
+$("#slider").addEventListener("input", e => {
+  const v = parseFloat(e.target.value);
+  $("#sliderVal").textContent = v.toFixed(2);
+  if (!pyOK) return;
+  const r = JSON.parse(window.pySlider(v, prevSlider)); prevSlider = v;
+  if (r.output) port(r.output.replace(/\n$/, ""));
+  if (r.error) showError(r.error);
+  setOps(r.ops);
+});
+window.addEventListener("resize", draw);
+
+renderChain(); renderMission(); draw();
+requestAnimationFrame(loop);
+setTimeout(() => {
+  if (!pyOK && !window.__BRYTHON__) $("#pyState").textContent = "Python n'a pas pu se charger (réseau ?)";
+}, 15000);
+</script>
