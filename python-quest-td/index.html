@@ -55,6 +55,9 @@ header.top {
 .brand h1 { font-family: var(--f-display); font-size: 22px; margin: 0; letter-spacing: -0.01em; }
 .brand h1 b { color: var(--accent); font-weight: 700; }
 .brand span { color: var(--muted); font-size: 13px; }
+.brand .cloud { font-family: var(--f-mono); font-size: 11.5px; color: var(--chop); border: 1px solid #2f6b38; border-radius: 3px; padding: 1px 6px; }
+.brand .cloud.off { color: var(--muted); border-color: var(--line); }
+.brand { flex-wrap: wrap; }
 
 /* level chain = operators wired together */
 .chain { display: flex; align-items: center; flex-wrap: wrap; gap: 0; row-gap: 8px; }
@@ -180,7 +183,7 @@ details.cheat summary { cursor: pointer; padding: 10px 14px; font-family: var(--
 </head>
 <body>
 <header class="top">
-  <div class="brand"><h1>Python Quest <b>TD</b></h1><span>8 missions pour scripter TouchDesigner</span></div>
+  <div class="brand"><h1>Python Quest <b>TD</b></h1><span>8 missions pour scripter TouchDesigner</span><span class="cloud" id="cloud" hidden></span></div>
   <nav class="chain" id="chain" aria-label="Missions"></nav>
 </header>
 
@@ -1029,7 +1032,7 @@ function renderMission() {
 }
 
 function go(id) {
-  cur = id; store.set("cur", cur);
+  cur = id; store.set("cur", cur); cloudSave();
   renderChain(); renderMission(); clearPort();
   if (pyOK) { const r = JSON.parse(window.pyPreview(cur)); setOps(r.ops); }
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1146,7 +1149,7 @@ function run() {
   if (r.error) { showError(r.error); return; }
   if (r.check.ok) {
     const first = !done.has(cur);
-    done.add(cur); store.set("done", [...done]); renderChain();
+    done.add(cur); store.set("done", [...done]); renderChain(); cloudSave();
     const last = cur === LEVELS.length;
     const allDone = done.size === LEVELS.length;
     const next = last ? (allDone
@@ -1172,12 +1175,12 @@ $("#run").onclick = run;
 $("#hint").onclick = () => setFeedback("info", "Indice", esc(LEVELS[cur - 1].hint));
 $("#sol").onclick = () => {
   setFeedback("info", "Solution", "Lis-la ligne par ligne avant de l'exécuter. Elle remplace ton code ; « Réinitialiser » remet le code de départ.");
-  $("#code").value = LEVELS[cur - 1].solution; store.set("code" + cur, $("#code").value); updateGutter();
+  $("#code").value = LEVELS[cur - 1].solution; store.set("code" + cur, $("#code").value); updateGutter(); cloudSave();
 };
-$("#reset").onclick = () => { $("#code").value = LEVELS[cur - 1].code; store.set("code" + cur, $("#code").value); errLine = null; updateGutter(); };
+$("#reset").onclick = () => { $("#code").value = LEVELS[cur - 1].code; store.set("code" + cur, $("#code").value); errLine = null; updateGutter(); cloudSave(); };
 $("#clear").onclick = clearPort;
 const ta = $("#code");
-ta.addEventListener("input", () => { updateGutter(); store.set("code" + cur, ta.value); });
+ta.addEventListener("input", () => { updateGutter(); store.set("code" + cur, ta.value); cloudSave(); });
 ta.addEventListener("scroll", () => { $("#gutter").scrollTop = ta.scrollTop; });
 ta.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); return; }
@@ -1200,8 +1203,60 @@ $("#slider").addEventListener("input", e => {
 });
 window.addEventListener("resize", draw);
 
+/* ---- progression sur le compte Claude (artifact) ; navigateur seul ailleurs ---- */
+let cloudRef = null, cloudTimer = null, cloudBusy = false, cloudAgain = false;
+function snapshot() {
+  const codes = {};
+  LEVELS.forEach(L => { const c = store.get("code" + L.id, null); if (c !== null && c !== L.code) codes[L.id] = c; });
+  return { cur, done: [...done], codes, updatedAt: Date.now() };
+}
+function cloudBadge(text, off) { const b = $("#cloud"); b.hidden = false; b.textContent = text; b.classList.toggle("off", !!off); }
+function cloudSave() {
+  store.set("updatedAt", Date.now());
+  if (!cloudRef) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(cloudFlush, 1200);
+}
+async function cloudFlush() {
+  if (cloudBusy) { cloudAgain = true; return; }
+  cloudBusy = true;
+  try { await cloudRef.set(snapshot()); cloudBadge("☁ sauvegardé"); }
+  catch (e) { cloudBadge("☁ sauvegarde impossible", true); }
+  cloudBusy = false;
+  if (cloudAgain) { cloudAgain = false; cloudFlush(); }
+}
+async function cloudInit() {
+  if (!window.claude || typeof window.claude.use !== "function") return;
+  try {
+    const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+    if (!db || !user) { cloudBadge("progression gardée sur cet appareil", true); return; }
+    const id = await user.id();
+    if (!id) { cloudBadge("progression gardée sur cet appareil", true); return; }
+    const ref = db.doc("data/users/" + id + "/progress");
+    const snap = await ref.get();
+    const d = snap.exists ? snap.data() : null;
+    const localAt = store.get("updatedAt", 0);
+    if (d && (d.updatedAt || 0) > localAt) {
+      (d.done || []).forEach(n => done.add(n));
+      store.set("done", [...done]);
+      Object.entries(d.codes || {}).forEach(([k, v]) => store.set("code" + k, v));
+      store.set("updatedAt", d.updatedAt);
+      cloudRef = ref;
+      if (d.cur && d.cur >= 1 && d.cur <= LEVELS.length) go(d.cur); else { renderChain(); renderMission(); }
+    } else {
+      cloudRef = ref;
+      if (d) { (d.done || []).forEach(n => done.add(n)); store.set("done", [...done]); renderChain(); }
+      await cloudFlush();
+    }
+    cloudBadge("☁ sauvegardé sur ton compte");
+  } catch (e) {
+    cloudBadge("progression gardée sur cet appareil", true);
+  }
+}
+
 renderChain(); renderMission(); draw();
 requestAnimationFrame(loop);
+cloudInit();
 setTimeout(() => {
   if (!pyOK && !window.__BRYTHON__) $("#pyState").textContent = "Python n'a pas pu se charger (réseau ?)";
 }, 15000);
