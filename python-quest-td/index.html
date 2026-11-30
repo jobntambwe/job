@@ -120,12 +120,14 @@ figure.diagram figcaption { font-size: 12.5px; color: var(--muted); margin-top: 
   padding: 12px 8px 12px 12px; user-select: none; white-space: pre; border-right: 1px solid var(--line);
 }
 .gutter .err { color: var(--bad); font-weight: 600; }
-textarea#code {
+textarea#code, textarea#sbx {
   width: 100%; min-height: 250px; resize: vertical; border: 0; background: transparent; outline: none;
   font-family: var(--f-mono); font-size: 13.5px; line-height: 1.6; padding: 12px; white-space: pre; overflow-x: auto;
   tab-size: 4; color: #e8ebf2;
 }
-textarea#code:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); outline: none; }
+textarea#sbx { min-height: 130px; }
+#sbxOut { min-height: 44px; max-height: 140px; border-top: 1px solid var(--line); }
+textarea#code:focus-visible, textarea#sbx:focus-visible { box-shadow: inset 0 0 0 1px var(--accent); outline: none; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: center; }
 .btn { border: 1px solid var(--line); background: var(--panel2); border-radius: 4px; padding: 7px 12px; cursor: pointer; font-size: 14px; }
 .btn:hover { border-color: var(--muted); }
@@ -247,6 +249,20 @@ details.cheat summary { cursor: pointer; padding: 10px 14px; font-family: var(--
         <span id="sliderVal">0.40</span>
       </div>
     </div>
+    <div class="panel" id="sandbox">
+      <div class="ph"><span class="tag"><span class="dot" style="background:var(--top)"></span>out2 · bac à sable</span><span>essais libres · ne compte pas</span></div>
+      <div class="viewer"><canvas id="view2"></canvas></div>
+      <div class="editor-wrap" style="grid-template-columns:minmax(0,1fr)">
+        <textarea id="sbx" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code d'essai du bac à sable"></textarea>
+      </div>
+      <div class="actions">
+        <button class="btn run" id="sbxRun" disabled>Essayer ▸</button>
+        <button class="btn" id="sbxCopy">Copier le code de la mission</button>
+        <button class="btn" id="sbxAsk" hidden>Demander au coach</button>
+        <span class="kbd">Ctrl/⌘ + Entrée</span>
+      </div>
+      <div class="textport" id="sbxOut"><span class="sys">Mêmes opérateurs que la mission en cours. Casse tout, c'est fait pour.</span></div>
+    </div>
     <div class="panel">
       <div class="ph"><span class="tag"><span class="dot" style="background:var(--comp)"></span>/project1 · réseau</span><span id="netCount"></span></div>
       <div class="net" id="net"></div>
@@ -291,7 +307,14 @@ class _Out:
         pass
 
 OUT = _Out()
-OPS = {}
+MAIN = {}
+SAND = {}
+OPS = MAIN
+SANDSTATE = {"ns": {}}
+
+def _use(d):
+    global OPS
+    OPS = d
 STATE = {"ns": {}, "code": "", "lvl": 1}
 
 class _AbsTime:
@@ -535,6 +558,8 @@ def setup(lvl, opts=None):
         OP("slider1", "CHOP", "sliderCOMP", chans={"v1": opts.get("v", 0.4)})
         circle("circle1", fillcolorr=0.38, fillcolorg=0.76, fillcolorb=0.44)
         OP("chopexec1", "DAT", "chopexecuteDAT", {"chops": "slider1", "valuechange": "On"})
+    if opts.get("sandbox") and not any(o.family == "TOP" for o in OPS.values()):
+        circle("circle1")
 
 def export():
     out = []
@@ -688,6 +713,7 @@ CHECKS = {1: check1, 2: check2, 3: check3, 4: check4, 5: check5, 6: check6, 7: c
 
 def run_user(code, lvl):
     lvl = int(lvl)
+    _use(MAIN)
     OUT.buf = []
     ns, err = execute(code, lvl)
     result = None
@@ -705,24 +731,52 @@ def run_user(code, lvl):
     return json.dumps({"output": "".join(OUT.buf), "error": err, "check": result, "ops": export()})
 
 def preview(lvl):
+    _use(MAIN)
     setup(int(lvl))
     return json.dumps({"ops": export()})
+
+def _sand(fn):
+    saved = (absTime.frame, absTime.seconds)
+    _use(SAND)
+    try:
+        return fn()
+    finally:
+        _use(MAIN)
+        absTime.frame, absTime.seconds = saved
+
+def sandbox(code, lvl):
+    def go():
+        OUT.buf = []
+        ns, err = execute(code, int(lvl), {"sandbox": True})
+        SANDSTATE["ns"] = ns
+        return json.dumps({"output": "".join(OUT.buf), "error": err, "ops": export()})
+    return _sand(go)
+
+def sandbox_preview(lvl):
+    def go():
+        setup(int(lvl), {"sandbox": True})
+        return json.dumps({"ops": export()})
+    return _sand(go)
 
 def frame(sec, fr):
     absTime.seconds = float(sec)
     absTime.frame = int(fr)
-    changed = {}
-    for o in OPS.values():
-        for k in list(o._e):
-            try:
-                o._eval_expr(k)
-                changed.setdefault(o.name, {})[k] = o._v[k]
-            except Exception as e:
-                o._e.pop(k, None)
-                changed.setdefault("__err", []).append(str(e))
-    return json.dumps(changed)
+    res = {"main": {}, "sand": {}, "err": []}
+    for key, d in (("main", MAIN), ("sand", SAND)):
+        _use(d)
+        for o in d.values():
+            for k in list(o._e):
+                try:
+                    o._eval_expr(k)
+                    res[key].setdefault(o.name, {})[k] = o._v[k]
+                except Exception as e:
+                    o._e.pop(k, None)
+                    res["err"].append(("bac à sable : " if key == "sand" else "") + str(e))
+    _use(MAIN)
+    return json.dumps(res)
 
 def slider(val, prev):
+    _use(MAIN)
     f = STATE["ns"].get("onValueChange")
     if STATE["lvl"] != 8 or not callable(f) or "slider1" not in OPS:
         return json.dumps({"output": "", "error": None, "ops": export()})
@@ -742,6 +796,8 @@ window.pyRun = run_user
 window.pyPreview = preview
 window.pyFrame = frame
 window.pySlider = slider
+window.pySandbox = sandbox
+window.pySandboxPreview = sandbox_preview
 window.pyReady()
 </script>
 
@@ -1029,6 +1085,7 @@ let pyOK = false;
 let hasExpr = false;
 let errLine = null;
 let lastResult = "Pas encore exécuté.";
+let sandOps = [], sandResult = "Pas encore essayé.";
 const t0 = performance.now();
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
@@ -1066,6 +1123,7 @@ function go(id) {
   cur = id; store.set("cur", cur); cloudSave();
   renderChain(); renderMission(); clearPort();
   if (pyOK) { const r = JSON.parse(window.pyPreview(cur)); setOps(r.ops); }
+  sandPreview();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -1090,10 +1148,36 @@ function port(text, cls = "") {
   tp.scrollTop = tp.scrollHeight;
 }
 
+function anyExpr(list) { return list.some(o => Object.keys(o.exprs).length); }
 function setOps(list) {
   ops = list;
-  hasExpr = ops.some(o => Object.keys(o.exprs).length);
+  hasExpr = anyExpr(ops) || anyExpr(sandOps);
   renderNet(); draw();
+}
+function setSandOps(list) {
+  sandOps = list;
+  hasExpr = anyExpr(ops) || anyExpr(sandOps);
+  draw();
+}
+function sandPreview() {
+  if (!pyOK) return;
+  setSandOps(JSON.parse(window.pySandboxPreview(cur)).ops);
+  $("#sbxOut").innerHTML = `<span class="sys">Mêmes opérateurs que la mission ${cur}. Casse tout, c'est fait pour.</span>`;
+  sandResult = "Pas encore essayé.";
+}
+function sbxPort(text, cls) {
+  const s = document.createElement("span"); if (cls) s.className = cls; s.textContent = text + "\n"; $("#sbxOut").appendChild(s);
+}
+function runSandbox() {
+  if (!pyOK) return;
+  const code = $("#sbx").value; store.set("sandbox", code);
+  let r; try { r = JSON.parse(window.pySandbox(code, cur)); } catch (e) { return; }
+  $("#sbxOut").innerHTML = "";
+  if (r.output) sbxPort(r.output.replace(/\n$/, ""));
+  if (r.error) sbxPort(`${r.error.type} · ligne ${r.error.line ?? "?"}\n${r.error.msg}\n→ ${r.error.hint}`, "err");
+  if (!r.output && !r.error) sbxPort("Exécuté sans erreur.", "sys");
+  sandResult = (r.output ? "Sortie : " + r.output + "\n" : "") + (r.error ? `Erreur ${r.error.type} ligne ${r.error.line ?? "?"} : ${r.error.msg}` : "Aucune erreur.");
+  setSandOps(r.ops);
 }
 
 function fmt(v) { return typeof v === "number" ? (Math.round(v * 1000) / 1000).toString() : `"${v}"`; }
@@ -1119,9 +1203,12 @@ function renderNet() {
   }).join("");
 }
 
-const cv = $("#view"), ctx = cv.getContext("2d");
-function draw() {
+const cv = $("#view"), cv2 = $("#view2");
+function draw() { drawTo(cv, ops, $("#viewEmpty")); drawTo(cv2, sandOps, null); }
+function drawTo(cv, ops, emptyEl) {
+  const ctx = cv.getContext("2d");
   const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!r.width) return;
   if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
   const W = cv.width, H = cv.height;
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
@@ -1129,7 +1216,7 @@ function draw() {
   for (let i = 1; i < 8; i++) { ctx.beginPath(); ctx.moveTo(i * W / 8, 0); ctx.lineTo(i * W / 8, H); ctx.stroke(); }
   for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, i * H / 4); ctx.lineTo(W, i * H / 4); ctx.stroke(); }
   const tops = ops.filter(o => o.family === "TOP");
-  $("#viewEmpty").hidden = tops.length > 0;
+  if (emptyEl) emptyEl.hidden = tops.length > 0;
   for (const o of tops) {
     const p = o.pars;
     if (o.type === "circleTOP") {
@@ -1150,10 +1237,11 @@ function loop(now) {
   const sec = (now - t0) / 1000, fr = Math.floor(sec * 60);
   $("#clock").textContent = `frame ${fr}`;
   if (pyOK && hasExpr) {
-    const ch = JSON.parse(window.pyFrame(sec, fr));
-    if (ch.__err) { port("Expression désactivée : " + ch.__err.join(" / "), "err"); delete ch.__err; }
+    const res = JSON.parse(window.pyFrame(sec, fr)), ch = res.main;
+    if (res.err.length) port("Expression désactivée : " + res.err.join(" / "), "err");
     for (const o of ops) if (ch[o.name]) Object.assign(o.pars, ch[o.name]);
-    hasExpr = ops.some(o => Object.keys(o.exprs).length) && Object.keys(ch).length > 0;
+    for (const o of sandOps) if (res.sand[o.name]) Object.assign(o.pars, res.sand[o.name]);
+    hasExpr = Object.keys(ch).length > 0 || Object.keys(res.sand).length > 0;
     document.querySelectorAll(".v.fx").forEach(s => { const o = ops.find(x => x.name === s.dataset.op); if (o) s.textContent = "ƒx " + fmt(o.pars[s.dataset.k]); });
     draw();
   }
@@ -1200,6 +1288,8 @@ function run() {
 window.pyReady = () => {
   pyOK = true;
   $("#run").disabled = false;
+  $("#sbxRun").disabled = false;
+  sandPreview();
   $("#pyState").textContent = "Python prêt";
   const r = JSON.parse(window.pyPreview(cur)); setOps(r.ops);
 };
@@ -1235,6 +1325,15 @@ $("#slider").addEventListener("input", e => {
   setOps(r.ops);
 });
 window.addEventListener("resize", draw);
+const sbx = $("#sbx");
+sbx.value = store.get("sandbox", "# Essaie ce que tu veux ici, par exemple :\nc = op('circle1')\nc.par.fillcolorg = 0.2\nprint(c.par.radiusx)\n");
+sbx.addEventListener("input", () => store.set("sandbox", sbx.value));
+sbx.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runSandbox(); return; }
+  if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); const s0 = sbx.selectionStart; sbx.value = sbx.value.slice(0, s0) + "    " + sbx.value.slice(sbx.selectionEnd); sbx.selectionStart = sbx.selectionEnd = s0 + 4; }
+});
+$("#sbxRun").onclick = runSandbox;
+$("#sbxCopy").onclick = () => { sbx.value = $("#code").value; store.set("sandbox", sbx.value); };
 
 /* ---- Coach (sample) ---- */
 let sampleFn = null, coachHist = [], coachCtl = null, coachBusy = false;
@@ -1275,7 +1374,13 @@ Code actuel de Job :
 ${$("#code").value}
 \`\`\`
 
-Dernier résultat : ${lastResult}`;
+Dernier résultat : ${lastResult}
+
+Bac à sable (essais libres de Job, ne compte pas pour la mission ; dernier code essayé) :
+\`\`\`python
+${$("#sbx").value}
+\`\`\`
+Résultat du bac à sable : ${sandResult}`;
 }
 async function ask(q) {
   q = q.trim(); if (!q || !sampleFn || coachBusy) return;
@@ -1312,6 +1417,8 @@ async function coachInit() {
   $("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#askForm").requestSubmit(); } });
   $("#chips").addEventListener("click", e => { const b = e.target.closest("button[data-q]"); if (b) ask(b.dataset.q); });
   $("#coachClear").onclick = resetCoach;
+  $("#sbxAsk").hidden = false;
+  $("#sbxAsk").onclick = () => { ask("Regarde mon essai dans le bac à sable : qu'est-ce qui se passe, et pourquoi ?"); $("#coach").scrollIntoView({ behavior: "smooth", block: "nearest" }); };
 }
 
 /* ---- progression sur le compte Claude (artifact) ; navigateur seul ailleurs ---- */
